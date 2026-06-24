@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SNS投稿文ジェネレーター</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #eef0f3;
+    font-family: 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'Meiryo', sans-serif;
+    font-size: 13px;
+    color: #1a1a2e;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 1.2rem 1rem 3rem;
+    gap: 0.9rem;
+  }
+
+  .toolbar {
+    width: 100%;
+    max-width: 880px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .toolbar-title { font-size: 0.78rem; color: #999; letter-spacing: 0.06em; }
+  .btn-group { display: flex; gap: 0.5rem; }
+  .btn {
+    padding: 0.42rem 1rem;
+    border: none; border-radius: 4px;
+    font-family: inherit; font-size: 0.78rem; font-weight: 500;
+    cursor: pointer; transition: opacity 0.15s;
+  }
+  .btn:hover { opacity: 0.82; }
+  .btn-ghost { background: #fff; color: #555; border: 1px solid #d0d5dd; }
+  .btn-blue  { background: #3b7ef8; color: #fff; }
+
+  .panel {
+    width: 100%;
+    max-width: 880px;
+    background: #fff;
+    border: 1px solid #d0d5dd;
+    border-radius: 6px;
+    padding: 1.8rem 2.2rem;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.07);
+  }
+
+  .panel-title {
+    font-size: 1.3rem;
+    font-weight: 700;
+    margin-bottom: 0.3rem;
+  }
+  .panel-sub {
+    font-size: 0.78rem;
+    color: #999;
+    margin-bottom: 1.4rem;
+  }
+
+  .field { margin-bottom: 1rem; }
+  .field label {
+    display: block;
+    font-size: 0.72rem;
+    color: #999;
+    letter-spacing: 0.06em;
+    margin-bottom: 0.3rem;
+  }
+  .field input, .field textarea {
+    width: 100%;
+    border: 1px solid #d0d5dd;
+    border-radius: 4px;
+    padding: 0.55rem 0.7rem;
+    font-family: inherit;
+    font-size: 0.86rem;
+    color: #1a1a2e;
+  }
+  .field textarea { resize: vertical; min-height: 56px; }
+  .field input:focus, .field textarea:focus { outline: none; border-color: #3b7ef8; }
+
+  .platform-row { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+  .platform-chip {
+    padding: 0.4rem 0.9rem;
+    border: 1px solid #d0d5dd;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    color: #777;
+    cursor: pointer;
+    background: #fff;
+    transition: all 0.15s;
+  }
+  .platform-chip.active { background: #1a1a2e; color: #fff; border-color: #1a1a2e; }
+
+  .generate-btn {
+    width: 100%;
+    padding: 0.7rem;
+    background: #3b7ef8;
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    font-family: inherit;
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 0.4rem;
+    transition: opacity 0.15s;
+  }
+  .generate-btn:hover { opacity: 0.85; }
+
+  .results {
+    width: 100%;
+    max-width: 880px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+  }
+
+  .persona-card {
+    background: #fff;
+    border: 1px solid #d0d5dd;
+    border-radius: 6px;
+    padding: 1.2rem 1.3rem;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+
+  .persona-head {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .persona-icon {
+    font-size: 1.3rem;
+    width: 2rem; height: 2rem;
+    display: flex; align-items: center; justify-content: center;
+    background: #f0f4ff;
+    border-radius: 50%;
+  }
+  .persona-name { font-size: 0.82rem; font-weight: 700; }
+  .persona-role { font-size: 0.68rem; color: #999; }
+
+  .persona-text {
+    font-size: 0.83rem;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    color: #1a1a2e;
+    flex: 1;
+  }
+
+  .persona-actions { display: flex; gap: 0.5rem; justify-content: flex-end; }
+  .mini-btn {
+    padding: 0.32rem 0.8rem;
+    border: 1px solid #d0d5dd;
+    border-radius: 4px;
+    background: #fff;
+    color: #555;
+    font-family: inherit;
+    font-size: 0.72rem;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .mini-btn:hover { border-color: #3b7ef8; color: #3b7ef8; }
+  .mini-btn.copied { border-color: #6fcf97; color: #6fcf97; }
+
+  .empty-hint {
+    width: 100%;
+    max-width: 880px;
+    text-align: center;
+    font-size: 0.78rem;
+    color: #aaa;
+    padding: 2rem 0;
+  }
+
+  @media (max-width: 700px) {
+    .results { grid-template-columns: 1fr; }
+    .panel { padding: 1.2rem 1.3rem; }
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <span class="toolbar-title">SNS投稿文ジェネレーター</span>
+  <div class="btn-group">
+    <button class="btn btn-ghost" onclick="clearAll()">クリア</button>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-title">複数人格で投稿文を考える</div>
+  <div class="panel-sub">トピックを入力すると、5つの異なるトーンの担当者がそれぞれ投稿文の下書きを作成します。</div>
+
+  <div class="field">
+    <label>商品・お知らせのトピック（必須）</label>
+    <input id="topic" type="text" placeholder="例：夏限定マンゴーパフェ／秋の新作ワンピース／○○ホテル朝食ビュッフェ" />
+  </div>
+
+  <div class="field">
+    <label>特徴・伝えたいポイント（任意・複数可、読点で区切る）</label>
+    <textarea id="detail" placeholder="例：数量限定、SNS映え、地元食材使用"></textarea>
+  </div>
+
+  <div class="field">
+    <label>投稿先プラットフォーム</label>
+    <div class="platform-row" id="platformRow">
+      <div class="platform-chip active" data-platform="instagram">Instagram</div>
+      <div class="platform-chip" data-platform="x">X</div>
+      <div class="platform-chip" data-platform="line">LINE</div>
+      <div class="platform-chip" data-platform="threads">Threads</div>
+    </div>
+  </div>
+
+  <button class="generate-btn" onclick="generateAll()">5人のスタッフに考えてもらう</button>
+</div>
+
+<div id="resultsArea"></div>
+
+<script>
+  const personas = [
+    {
+      key: 'casual',
+      icon: '🙋‍♀️',
+      name: 'げんき担当',
+      role: 'カジュアル・親近感重視',
+      hashtagStyle: 'casual',
+      templates: [
+        d => `${d.greet}\n\n${d.topic}が登場しました…！${d.featureLine}\n${d.cta}`,
+        d => `${d.topic}、もうチェックした？😳\n${d.featureLine}\n${d.cta}`,
+        d => `これは紹介せずにいられない…！\n${d.topic}が${d.featureLine}\n${d.cta}`,
+      ],
+      greets: ['みなさんこんにちは🌞', 'やっとお知らせできます！', 'おまたせしました〜'],
+      ctas: ['気になる人はプロフィールのリンクから見てね💌', 'コメントで感想教えてください！', '保存して後で見返してね📌'],
+    },
+    {
+      key: 'elegant',
+      icon: '🎩',
+      name: 'コンシェルジュ担当',
+      role: '上品・ホスピタリティ重視',
+      hashtagStyle: 'elegant',
+      templates: [
+        d => `${d.topic}をご紹介いたします。\n${d.featureLine}\nぜひこの機会にお楽しみくださいませ。`,
+        d => `このたび${d.topic}をご用意いたしました。\n${d.featureLine}\n皆様のご来店を心よりお待ちしております。`,
+        d => `${d.topic}にまつわる、ささやかなお知らせです。\n${d.featureLine}`,
+      ],
+      greets: [],
+      ctas: [],
+    },
+    {
+      key: 'sales',
+      icon: '📣',
+      name: 'セールスPR担当',
+      role: '限定感・CTA重視',
+      hashtagStyle: 'sales',
+      templates: [
+        d => `【期間限定】${d.topic}\n${d.featureLine}\n今すぐチェック👉プロフィールのリンクから`,
+        d => `見逃し注意⚠️ ${d.topic}が登場。\n${d.featureLine}\n数量限定なのでお早めに！`,
+        d => `${d.topic}、販売開始しました🔥\n${d.featureLine}\n気になる方は今すぐDMください！`,
+      ],
+      greets: [],
+      ctas: [],
+    },
+    {
+      key: 'story',
+      icon: '📖',
+      name: 'ストーリーテラー担当',
+      role: '背景・エピソード重視',
+      hashtagStyle: 'story',
+      templates: [
+        d => `${d.topic}が生まれた背景には、ちょっとしたこだわりがあります。\n${d.featureLine}\nその想いを少しだけシェアさせてください。`,
+        d => `実は${d.topic}には、開発に時間をかけたエピソードがあります。\n${d.featureLine}`,
+        d => `${d.topic}を作るとき、いちばん大切にしたのは「伝わること」でした。\n${d.featureLine}`,
+      ],
+      greets: [],
+      ctas: [],
+    },
+    {
+      key: 'data',
+      icon: '📊',
+      name: 'データ訴求担当',
+      role: '数字・メリット重視・簡潔',
+      hashtagStyle: 'data',
+      templates: [
+        d => `${d.topic}\n▸ ${d.featureLine}\n▸ 詳細はプロフィールのリンクへ`,
+        d => `${d.topic}のポイントはこちら。\n・${d.featureBullets}`,
+        d => `知っておきたい${d.topic}の特徴：\n${d.featureBullets}`,
+      ],
+      greets: [],
+      ctas: [],
+    },
+  ];
+
+  const hashtagPool = {
+    casual: ['#おすすめ', '#今日のひとつ', '#気になる'],
+    elegant: ['#おもてなし', '#上質な時間', '#特別なひととき'],
+    sales: ['#期間限定', '#数量限定', '#今だけ'],
+    story: ['#こだわり', '#裏側', '#ものづくり'],
+    data: ['#要チェック', '#ポイント解説', '#知っておきたい'],
+  };
+
+  function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+  function buildData(topic, featuresRaw) {
+    const features = featuresRaw.split(/[、,]/).map(s => s.trim()).filter(Boolean);
+    const featureLine = features.length
+      ? features.join('、') + 'のが魅力です。'
+      : 'ぜひ一度お試しください。';
+    const featureBullets = features.length
+      ? features.map(f => `${f}`).join('\n・')
+      : '詳しくはプロフィールのリンクから';
+    return { topic, featureLine, featureBullets };
+  }
+
+  function generateOne(persona, topic, featuresRaw, platform) {
+    const data = buildData(topic, featuresRaw);
+    data.greet = persona.greets.length ? pick(persona.greets) : '';
+    data.cta = persona.ctas.length ? pick(persona.ctas) : '';
+    let text = pick(persona.templates)(data).trim();
+
+    if (platform === 'x' && text.length > 120) {
+      text = text.slice(0, 110).trim() + '…';
+    }
+
+    const tags = hashtagPool[persona.hashtagStyle];
+    if (platform === 'instagram' || platform === 'threads') {
+      text += '\n\n' + tags.join(' ');
+    } else if (platform === 'x') {
+      text += '\n' + tags.slice(0, 2).join(' ');
+    }
+    return text;
+  }
+
+  function getPlatform() {
+    return document.querySelector('.platform-chip.active')?.dataset.platform || 'instagram';
+  }
+
+  function renderResults() {
+    const topic = document.getElementById('topic').value.trim();
+    const detail = document.getElementById('detail').value.trim();
+    const platform = getPlatform();
+    const area = document.getElementById('resultsArea');
+
+    if (!topic) {
+      area.innerHTML = '<div class="empty-hint">トピックを入力してから生成してください。</div>';
+      return;
+    }
+
+    const grid = document.createElement('div');
+    grid.className = 'results';
+
+    personas.forEach(persona => {
+      const text = generateOne(persona, topic, detail, platform);
+      const card = document.createElement('div');
+      card.className = 'persona-card';
+      card.innerHTML = `
+        <div class="persona-head">
+          <div class="persona-icon">${persona.icon}</div>
+          <div>
+            <div class="persona-name">${persona.name}</div>
+            <div class="persona-role">${persona.role}</div>
+          </div>
+        </div>
+        <div class="persona-text">${text}</div>
+        <div class="persona-actions">
+          <button class="mini-btn" onclick="regenerate('${persona.key}', this)">↻ もう一案</button>
+          <button class="mini-btn" onclick="copyText(this)">コピー</button>
+        </div>`;
+      grid.appendChild(card);
+    });
+
+    area.innerHTML = '';
+    area.appendChild(grid);
+  }
+
+  function regenerate(key, btn) {
+    const persona = personas.find(p => p.key === key);
+    const topic = document.getElementById('topic').value.trim();
+    const detail = document.getElementById('detail').value.trim();
+    const platform = getPlatform();
+    if (!topic) return;
+    const text = generateOne(persona, topic, detail, platform);
+    const card = btn.closest('.persona-card');
+    card.querySelector('.persona-text').textContent = text;
+  }
+
+  function copyText(btn) {
+    const card = btn.closest('.persona-card');
+    const text = card.querySelector('.persona-text').textContent;
+    navigator.clipboard.writeText(text).then(() => {
+      btn.textContent = 'コピーしました';
+      btn.classList.add('copied');
+      setTimeout(() => { btn.textContent = 'コピー'; btn.classList.remove('copied'); }, 1500);
+    });
+  }
+
+  function generateAll() { renderResults(); }
+
+  document.getElementById('platformRow').addEventListener('click', (e) => {
+    const chip = e.target.closest('.platform-chip');
+    if (!chip) return;
+    document.querySelectorAll('.platform-chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    if (document.getElementById('topic').value.trim()) renderResults();
+  });
+
+  function clearAll() {
+    document.getElementById('topic').value = '';
+    document.getElementById('detail').value = '';
+    document.getElementById('resultsArea').innerHTML = '';
+  }
+</script>
+</body>
+</html>
